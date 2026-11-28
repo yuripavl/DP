@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Piano Test — Сравнение звучания</title>
+    <style>
+        :root {
+            --bg-color: #f6f8fa;
+            --text-color: #24292f;
+            --card-bg: #ffffff;
+            --border-color: #d0d7de;
+            --accent-color: #0969da;
+            --hover-bg: #f3f4f6;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 900px;
+            width: 100%;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        p.subtitle {
+            color: #57606a;
+            font-size: 14px;
+            margin-top: 0;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        button {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        button:hover {
+            background-color: var(--hover-bg);
+        }
+        .piano-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .piano-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .piano-title {
+            font-weight: 600;
+            font-size: 16px;
+            color: var(--accent-color);
+            word-break: break-all;
+        }
+        .piano-title a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .piano-title a:hover {
+            text-decoration: underline;
+        }
+        audio {
+            width: 100%;
+            height: 40px;
+        }
+        .status {
+            text-align: center;
+            color: #57606a;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Digital Piano Test</h1>
+            <p class="subtitle">Сравнение звучания Op. 18 in Eb на разных инструментах</p>
+        </header>
+        
+        <div class="controls">
+            <button onclick="loadTracks()">🔄 Обновить список</button>
+        </div>
+
+        <div id="status" class="status">Загрузка списка треков из GitHub...</div>
+        <div id="piano-list" class="piano-list"></div>
+    </div>
+
+    <script>
+        // Настройки: ваш репозиторий
+        const owner = 'yuripavl';
+        const repo = 'DP';
+        const branch = 'master'; // Ветка по умолчанию
+
+        // Функция для получения списка файлов через GitHub API
+        async function loadTracks() {
+            const statusEl = document.getElementById('status');
+            const listEl = document.getElementById('piano-list');
+            
+            statusEl.style.display = 'block';
+            statusEl.innerText = 'Загрузка списка треков...';
+            listEl.innerHTML = '';
+
+            try {
+                const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/?ref=${branch}`);
+                const data = await response.json();
+
+                if (!Array.isArray(data)) {
+                    throw new Error('Не удалось получить данные. Возможно, превышен лимит запросов к GitHub API.');
+                }
+
+                // Фильтруем только mp3 файлы и сортируем по имени
+                const mp3Files = data
+                    .filter(file => file.name.toLowerCase().endsWith('.mp3'))
+                    .sort((a, b) => a.name.localeCompare(b.name));
+
+                statusEl.style.display = 'none';
+
+                if (mp3Files.length === 0) {
+                    statusEl.style.display = 'block';
+                    statusEl.innerText = 'Файлы .mp3 не найдены.';
+                    return;
+                }
+
+                mp3Files.forEach(file => {
+                    const card = document.createElement('div');
+                    card.className = 'piano-card';
+
+                    // Название (без расширения .mp3 для красоты)
+                    const title = document.createElement('div');
+                    title.className = 'piano-title';
+                    const cleanName = file.name.replace('.mp3', '');
+                    
+                    // Ссылка на оригинальный файл на GitHub
+                    const link = document.createElement('a');
+                    link.href = file.html_url;
+                    link.target = '_blank';
+                    link.innerText = cleanName;
+                    title.appendChild(link);
+
+                    // Плеер
+                    const audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.preload = 'none'; // Не загружать аудио до нажатия play
+                    
+                    // Используем raw.githubusercontent для прямого воспроизведения
+                    audio.src = file.download_url;
+
+                    card.appendChild(title);
+                    card.appendChild(audio);
+                    listEl.appendChild(card);
+                });
+
+            } catch (error) {
+                statusEl.style.display = 'block';
+                statusEl.innerHTML = `Ошибка: ${error.message}<br><br><small>Попробуйте обновить страницу позже. GitHub API имеет лимит запросов (60 в час для одного IP).</small>`;
+            }
+        }
+
+        // Запускаем при загрузке страницы
+        document.addEventListener('DOMContentLoaded', loadTracks);
+    </script>
+</body>
+</html>
